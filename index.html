@@ -5664,5 +5664,82 @@ document.addEventListener('click', e => {
   if (e.target.closest('.wb-fav, button, .btn') && navigator.vibrate) navigator.vibrate(8);
 }, { passive: true });
 </script>
+<style id="compact-upgrade">
+/* ═══ Компактная сетка: больше карточек в ряд ═══ */
+@media (min-width: 900px)  { #verifiedProductGrid { grid-template-columns: repeat(4, minmax(0,1fr)) !important; gap: 16px 14px !important; } }
+@media (min-width: 1150px) { #verifiedProductGrid { grid-template-columns: repeat(6, minmax(0,1fr)) !important; } }
+@media (min-width: 1700px) { #verifiedProductGrid { grid-template-columns: repeat(8, minmax(0,1fr)) !important; } }
+@media (min-width: 900px) {
+  .wb-name { font-size: .86rem !important; }
+  .wb-meta { font-size: .74rem !important; }
+  .wb-fav { width: 28px !important; height: 28px !important; font-size: .95rem !important; top: 7px !important; right: 7px !important; }
+  .wb-badge { font-size: .62rem !important; padding: 2px 7px !important; }
+  .wb-img { border-radius: 12px !important; }
+}
+/* ═══ Плавная прокрутка: браузер не рисует карточки вне экрана ═══ */
+.wb-card { content-visibility: auto; contain-intrinsic-size: auto 340px; }
+.wb-img { transform: translateZ(0); }
+/* Появление карточек при прокрутке */
+.wb-card.rv { opacity: 0; transform: translateY(18px); }
+.wb-card.rv.in { opacity: 1; transform: none; transition: opacity .5s ease, transform .5s cubic-bezier(.2,.8,.2,1); }
+/* Полоска прогресса прокрутки */
+#scrollBar { position: fixed; top: 0; left: 0; height: 3px; width: 100%; transform-origin: 0 50%; transform: scaleX(0);
+  background: linear-gradient(90deg,#fff,#2563eb,#d52b1e); z-index: 10000; pointer-events: none; }
+/* Кнопка «Наверх» */
+#toTop { position: fixed; right: 20px; bottom: 24px; width: 48px; height: 48px; border: none; border-radius: 50%;
+  background: linear-gradient(135deg,#2563eb,#0b2a6f); color: #fff; font-size: 1.3rem; cursor: pointer; z-index: 9998;
+  box-shadow: 0 8px 24px rgba(11,42,111,.35); opacity: 0; transform: translateY(20px) scale(.8); pointer-events: none;
+  transition: opacity .3s, transform .35s cubic-bezier(.34,1.56,.64,1); }
+#toTop.show { opacity: 1; transform: none; pointer-events: auto; }
+/* Поиск: подсказка горячей клавиши и подсветка */
+#verifiedSearchInput:focus { box-shadow: 0 0 0 4px rgba(37,99,235,.25), 0 6px 20px rgba(11,42,111,.18) !important; transition: box-shadow .25s; }
+.wb-card.hidden-by-search { display: none !important; }
+#searchEmpty { grid-column: 1/-1; text-align: center; padding: 2rem; color: #6b7280; display: none; }
+@media (prefers-reduced-motion: reduce) { .wb-card.rv { opacity: 1; transform: none; } }
+</style>
+<div id="scrollBar"></div>
+<button id="toTop" type="button" aria-label="Наверх">↑</button>
+<script>
+(() => {
+  const bar = document.getElementById('scrollBar'), top = document.getElementById('toTop');
+  let ticking = false;
+  addEventListener('scroll', () => {
+    if (ticking) return; ticking = true;
+    requestAnimationFrame(() => {
+      const h = document.documentElement.scrollHeight - innerHeight;
+      bar.style.transform = `scaleX(${h > 0 ? scrollY / h : 0})`;
+      top.classList.toggle('show', scrollY > 600);
+      ticking = false;
+    });
+  }, { passive: true });
+  top.onclick = () => scrollTo({ top: 0, behavior: 'smooth' });
+
+  // Карточки мягко появляются при прокрутке
+  const io = 'IntersectionObserver' in window && new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -40px 0px' });
+  const prep = () => document.querySelectorAll('.wb-card:not([data-rv])').forEach((c, i) => {
+    c.dataset.rv = 1; if (!io) return;
+    c.classList.add('rv'); c.style.transitionDelay = (i % 8) * 40 + 'ms'; io.observe(c);
+  });
+  const grid = document.getElementById('verifiedProductGrid');
+  if (grid) new MutationObserver(prep).observe(grid, { childList: true });
+  prep();
+
+  // Горячие клавиши: «/» или Ctrl+K — сразу в поиск, Esc — очистить
+  const inp = document.getElementById('verifiedSearchInput');
+  if (inp) {
+    if (!inp.placeholder.includes('/')) inp.placeholder += '  ( / )';
+    addEventListener('keydown', e => {
+      const typing = /INPUT|TEXTAREA/.test(document.activeElement.tagName);
+      if ((e.key === '/' && !typing) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k')) {
+        e.preventDefault(); inp.focus(); inp.select();
+        inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      if (e.key === 'Escape' && document.activeElement === inp) { inp.value = ''; inp.dispatchEvent(new Event('input', { bubbles: true })); inp.blur(); }
+    });
+  }
+})();
+</script>
 </body>
 </html>
